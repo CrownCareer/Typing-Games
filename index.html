@@ -478,7 +478,7 @@
         "ঁ": ["অঁ", "আঁ", "ইঁ", "উঁ", "এঁ", "ওঁ", "কঁ", "চঁ", "তঁ", "দঁ", "নঁ", "পঁ", "বঁ", "মঁ", "সঁ", "হঁ", "চাঁদ", "বাঁধ", "হাঁস", "গাঁও", "কাঁটা", "দাঁত"]
     };
 
-    // বাংলায় প্রচলিত, শুদ্ধ ও সম্পূর্ণ যুক্তবর্ণ ও ফলা-সংযুক্ত রূপ (ইউনিক তালিকা)
+    const BN_JUKTA_LETTERS = Object.keys(BN_JUKTA_BY_LETTER);
     const BN_ALL_JUKTA = Array.from(new Set(Object.values(BN_JUKTA_BY_LETTER).flat()));
 
     const EN_CONSONANTS_EASY = ["b", "c", "d", "f", "g", "h", "j", "k", "l", "m", "n", "p", "r", "s", "t", "v", "w"];
@@ -498,6 +498,9 @@
     const MAX_MISTAKES = 3;
     const WORDS_PER_LEVEL = 10;
 
+    let juktaLetterIdx = 0;
+    let juktaItemIdx = 0;
+
     let currentWord = "";
     let fallY = 0;
     let animFrameId = null;
@@ -509,6 +512,11 @@
     let prevInputLen = 0;
     let isComposing = false;
     let lastLaneIndex = -1;
+
+    function resetJuktaSequence() {
+        juktaLetterIdx = 0;
+        juktaItemIdx = 0;
+    }
 
     function enterFullscreen() {
         const target = document.documentElement;
@@ -559,15 +567,35 @@
         wordEl.style.left = leftPx + "px";
     }
 
+    function getNextSequentialJukta(letter) {
+        const list = BN_JUKTA_BY_LETTER[letter] || BN_ALL_JUKTA;
+        const word = list[juktaItemIdx % list.length];
+        juktaItemIdx++;
+        if (juktaItemIdx >= list.length) {
+            juktaItemIdx = 0;
+            if (!letter) {
+                juktaLetterIdx = (juktaLetterIdx + 1) % BN_JUKTA_LETTERS.length;
+            }
+        }
+        return word.normalize("NFC");
+    }
+
     function generateBanglaWord(mode) {
         if (mode && mode.startsWith("jukta_")) {
             const letter = mode.slice("jukta_".length);
-            const list = BN_JUKTA_BY_LETTER[letter] || BN_ALL_JUKTA;
-            return randItem(list).normalize("NFC");
+            return getNextSequentialJukta(letter);
         }
 
         if (mode === "jukta") {
-            return randItem(BN_ALL_JUKTA).normalize("NFC");
+            const letter = BN_JUKTA_LETTERS[juktaLetterIdx % BN_JUKTA_LETTERS.length];
+            const list = BN_JUKTA_BY_LETTER[letter];
+            const word = list[juktaItemIdx % list.length];
+            juktaItemIdx++;
+            if (juktaItemIdx >= list.length) {
+                juktaItemIdx = 0;
+                juktaLetterIdx = (juktaLetterIdx + 1) % BN_JUKTA_LETTERS.length;
+            }
+            return word.normalize("NFC");
         }
 
         if (mode === "easy") {
@@ -871,6 +899,7 @@
         levelCorrectCount = 0;
         totalCorrectCount = 0;
         remainingMistakes = MAX_MISTAKES;
+        resetJuktaSequence();
         hasCrossedLine = false;
         linePenaltyCountedForWord = false;
         prevInputLen = 0;
